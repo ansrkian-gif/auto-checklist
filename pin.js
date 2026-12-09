@@ -1,1 +1,1 @@
-window.DASHBOARD_PIN = "4221";
+window.DASHBOARD_PIN="4221";
