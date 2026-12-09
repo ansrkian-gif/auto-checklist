@@ -20,7 +20,7 @@ on:
         required: false
         default: ""
   schedule:
-    - cron: "30 3 * * *"
+    - cron: "0 17 * * *"
 
 permissions:
   contents: write
@@ -51,7 +51,9 @@ jobs:
       - name: Restore earlier days
         run: |
           git fetch origin gh-pages
-          git checkout origin/gh-pages -- dashboard/sites.js checklist_all_months.xlsx "Shelter Size.xlsx" || true
+          git checkout origin/gh-pages -- dashboard/sites.js || true
+          git checkout origin/gh-pages -- checklist_all_months.xlsx || true
+          git checkout origin/gh-pages -- "Shelter Size.xlsx" || true
           git checkout origin/gh-pages -- months || true
       - name: Build shelter page
         env:
@@ -85,19 +87,27 @@ jobs:
         if: success() && (github.event_name != 'workflow_dispatch' || inputs.publish != 'false')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git clone --branch gh-pages --single-branch "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" _site
           cp dashboard/index.html dashboard/pin-gate.js dashboard/pin.js dashboard/sites.js _site/
-          cp -f checklist_all_months.xlsx _site/ || true
-          cp -f "Shelter Size.xlsx" _site/ || true
-          if [ -d months ]; then cp -r months _site/months; fi
+          if [ -f checklist_all_months.xlsx ]; then cp -f checklist_all_months.xlsx _site/; fi
+          if [ -f "Shelter Size.xlsx" ]; then cp -f "Shelter Size.xlsx" _site/; fi
+          if [ -d months ]; then mkdir -p _site/months && cp -a months/. _site/months/; fi
           touch _site/.nojekyll
           cd _site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add index.html pin-gate.js pin.js sites.js .nojekyll
-          git add checklist_all_months.xlsx "Shelter Size.xlsx" || true
-          if [ -d months ]; then git add months; fi
-          git diff --cached --quiet && echo "No page changes" && exit 0
+          if [ -f checklist_all_months.xlsx ]; then git add -- checklist_all_months.xlsx; fi
+          if [ -f "Shelter Size.xlsx" ]; then git add -- "Shelter Size.xlsx"; fi
+          if [ -d months ]; then git add -- months; fi
+          if git diff --cached --quiet; then
+            echo "No page changes"
+            exit 0
+          fi
           git commit -m "Daily shelter checklist"
           git push
